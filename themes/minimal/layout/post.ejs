@@ -1,7 +1,15 @@
 <article class="post">
   <a class="back-link" href="<%- url_for('/') %>">← 所有文章</a>
   <header class="post-header">
-    <div class="post-meta"><time datetime="<%= date_xml(page.date) %>"><%= date(page.date, 'YYYY 年 M 月 D 日') %></time><% page.tags.each(function(tag) { %><a href="<%- url_for(tag.path) %>"><%= tag.name %></a><% }) %></div>
+    <div class="post-meta">
+      <time datetime="<%= date_xml(page.date) %>"><%= date(page.date, 'YYYY 年 M 月 D 日') %></time>
+      <% page.categories.each(function(category) { %>
+        <a href="<%- url_for(category.path) %>">分类：<%= category.name %></a>
+      <% }) %>
+      <% page.tags.each(function(tag) { %>
+        <a href="<%- url_for(tag.path) %>"><%= tag.name %></a>
+      <% }) %>
+    </div>
     <h1><%= page.title %></h1>
     <p class="post-author"><%= page.author || config.author %></p>
   </header>
