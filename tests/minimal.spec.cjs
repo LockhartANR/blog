@@ -23,13 +23,13 @@ test('完整文章、中文目录与标签链接有效', async ({ page }) => {
   await page.getByRole('link', { name: '归档', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('归档');
 });
-test('首页和文章页的分类链接指向对应分类', async ({ page }) => {
+test('首页和文章页的游戏标签链接指向标签页', async ({ page }) => {
   await page.goto('/');
-  await articleRow(page).getByRole('link', { name: '分类：游戏', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('分类：游戏');
+  await articleRow(page).getByRole('link', { name: '游戏', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('标签：游戏');
   await articleRow(page).getByRole('link', { name: '阅读全文' }).click();
-  await page.locator('.post-meta').getByRole('link', { name: '分类：游戏', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('分类：游戏');
+  await page.locator('.post-meta').getByRole('link', { name: '游戏', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('标签：游戏');
 });
 test('外观选择跨页面持久保存', async ({ page }) => {
   await page.goto('/');
