@@ -1,4 +1,82 @@
 (() => {
+  function setupImageZoom(surface, image) {
+    let zoomed = false;
+    let x = 0;
+    let y = 0;
+    let drag;
+    let dragged = false;
+
+    function zoomGeometry() {
+      const { left, top, width, height } = surface.getBoundingClientRect();
+      const fit = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+      if (!Number.isFinite(fit) || fit === 0) return;
+      const scale = Math.max(2.5, 1 / fit);
+      const limitX = Math.max(0, (image.naturalWidth * fit * scale - width) / 2);
+      const limitY = Math.max(0, (image.naturalHeight * fit * scale - height) / 2);
+      return { scale, limitX, limitY, centerX: left + width / 2, centerY: top + height / 2 };
+    }
+
+    function pan(nextX, nextY, geometry = zoomGeometry()) {
+      if (!geometry) return;
+      const { scale, limitX, limitY } = geometry;
+      x = Math.max(-limitX, Math.min(limitX, nextX));
+      y = Math.max(-limitY, Math.min(limitY, nextY));
+      image.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    }
+
+    function reset() {
+      zoomed = false;
+      x = y = 0;
+      drag = undefined;
+      dragged = false;
+      surface.setAttribute('aria-pressed', 'false');
+      surface.classList.remove('is-dragging');
+      image.style.removeProperty('transform');
+    }
+
+    surface.addEventListener('click', event => {
+      if ((event.detail && dragged) || !image.complete || !image.naturalWidth) return;
+      if (zoomed) {
+        reset();
+        return;
+      }
+      const geometry = zoomGeometry();
+      if (!geometry) return;
+      const { scale, centerX, centerY } = geometry;
+      const offsetX = event.detail ? centerX - event.clientX : 0;
+      const offsetY = event.detail ? centerY - event.clientY : 0;
+      zoomed = true;
+      surface.setAttribute('aria-pressed', 'true');
+      pan(offsetX * (scale - 1), offsetY * (scale - 1), geometry);
+    });
+
+    surface.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      dragged = false;
+      if (!zoomed) return;
+      drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x, y };
+      surface.setPointerCapture(event.pointerId);
+    });
+    surface.addEventListener('pointermove', event => {
+      if (drag?.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+      if (!dragged && Math.hypot(deltaX, deltaY) < 5) return;
+      dragged = true;
+      surface.classList.add('is-dragging');
+      pan(drag.x + deltaX, drag.y + deltaY);
+    });
+    surface.addEventListener('lostpointercapture', event => {
+      if (drag?.pointerId !== event.pointerId) return;
+      drag = undefined;
+      surface.classList.remove('is-dragging');
+    });
+    new ResizeObserver(() => {
+      if (zoomed) pan(x, y);
+    }).observe(surface);
+    return reset;
+  }
+
   const html = document.documentElement;
   const toggle = document.querySelector('.theme-toggle');
   const preference = matchMedia('(prefers-color-scheme: dark)');
@@ -15,10 +93,12 @@
     preference.addEventListener('change', label);
   }
   const dialog = document.querySelector('.image-viewer');
-  let opener;
   if (dialog && typeof dialog.showModal === 'function') {
+    let opener;
     const preview = dialog.querySelector('img');
+    const resetZoom = setupImageZoom(dialog.querySelector('.image-zoom'), preview);
     const caption = dialog.querySelector('.image-caption');
+    const original = dialog.querySelector('.image-original');
     document.querySelectorAll('.prose img').forEach((image, index) => {
       image.decoding = 'async';
       if (index > 0) image.loading = 'lazy';
@@ -35,11 +115,26 @@
       button.append(image);
       figure.append(button);
       if (image.alt) { const text = document.createElement('figcaption'); text.textContent = image.alt; figure.append(text); }
-      button.addEventListener('click', () => { opener = button; preview.src = image.currentSrc || image.src; preview.alt = image.alt; caption.textContent = image.alt; dialog.showModal(); });
+      button.addEventListener('click', () => {
+        opener = button;
+        const source = image.currentSrc || image.src;
+        resetZoom();
+        preview.src = source;
+        preview.alt = image.alt;
+        original.href = source;
+        caption.textContent = image.alt;
+        caption.hidden = !image.alt;
+        dialog.showModal();
+      });
     });
     dialog.querySelector('.image-close').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } });
-    dialog.addEventListener('close', () => { preview.removeAttribute('src'); opener?.focus(); });
+    dialog.addEventListener('close', () => {
+      if (dialog.open) return;
+      resetZoom();
+      preview.removeAttribute('src');
+      opener?.focus({ preventScroll: true });
+    });
   }
   document.querySelectorAll('.prose table').forEach(table => {
     if (table.closest('figure.highlight')) return;

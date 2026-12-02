@@ -24,10 +24,13 @@
   </header>
   <main id="main" class="site-main"><%- body %></main>
   <footer class="site-footer">© <%= date(Date.now(), 'YYYY') %> Lockhart</footer>
-  <dialog class="image-viewer" aria-label="查看图片原图">
-    <button type="button" class="image-close" autofocus>关闭 <span aria-hidden="true">×</span></button>
-    <div class="image-scroll"><img alt=""></div>
-    <p class="image-caption"></p>
+  <dialog class="image-viewer" aria-label="查看图片">
+    <div class="image-viewer-actions">
+      <a class="image-original" target="_blank" rel="noopener noreferrer">打开原图 <span aria-hidden="true">↗</span></a>
+      <button type="button" class="image-close" autofocus>关闭 <span aria-hidden="true">×</span></button>
+    </div>
+    <button type="button" class="image-zoom" aria-label="放大图片" aria-pressed="false"><img alt="" draggable="false"></button>
+    <p class="image-caption" hidden></p>
   </dialog>
 </body>
 </html>

@@ -41,19 +41,95 @@ test('外观选择跨页面持久保存', async ({ page }) => {
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
-test('原图可放大、关闭后焦点返回，五图均能加载', async ({ page }) => {
+test('图片可放大、拖动和还原，关闭后返回阅读位置', async ({ page }) => {
   await page.goto(article);
   for (const image of await page.locator('.prose img').all()) {
     await image.scrollIntoViewIfNeeded();
-    await expect.poll(() => image.evaluate(el => el.complete && el.naturalWidth > 0)).toBeTruthy();
+    await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBeTruthy();
   }
+
   const opener = page.getByRole('button', { name: '放大图片：现场', exact: true });
+  const dialog = page.getByRole('dialog');
+  const zoom = dialog.getByRole('button', { name: '放大图片', exact: true });
+  const preview = zoom.locator('img');
+  const offset = () => preview.evaluate(img => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(img).transform);
+    return { x: matrix.e, y: matrix.f };
+  });
+
   await opener.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect.poll(() => page.locator('.image-viewer img').evaluate(el => el.complete && el.naturalWidth > 0)).toBeTruthy();
+  await expect.poll(() => preview.evaluate(img => img.complete && img.naturalWidth > 0)).toBeTruthy();
+  await expect(zoom).toHaveCSS('cursor', 'zoom-in');
+  await zoom.click();
+  await expect(zoom).toHaveCSS('cursor', 'grab');
+
+  const beforeDrag = await offset();
+  const box = await zoom.boundingBox();
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX + 60, centerY + 40, { steps: 4 });
+  await expect(zoom).toHaveCSS('cursor', 'grabbing');
+  await page.mouse.up();
+  const afterDrag = await offset();
+  expect(afterDrag.x).toBeGreaterThan(beforeDrag.x);
+  expect(afterDrag.y).toBeGreaterThan(beforeDrag.y);
+
+  await zoom.click();
+  await expect(preview).toHaveCSS('transform', 'none');
+  await zoom.press('Enter');
+  await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+  const readPosition = () => page.evaluate(() => window.scrollY);
+  const beforeWheel = await readPosition();
+  await page.mouse.wheel(0, 480);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await readPosition()).toBe(beforeWheel);
+
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
+  expect(await readPosition()).toBe(beforeWheel);
+  await opener.click();
+  await expect(zoom).toHaveAttribute('aria-pressed', 'false');
+});
+test('大图适应窗口并可放大到原图尺寸', async ({ page }) => {
+  const imagePath = '/images/nzf/chat07.png';
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/2026/12/02/钮志峰作弊事件/');
+  await page.locator('.image-open').filter({ has: page.locator(`img[src="${imagePath}"]`) }).click();
+  const dialog = page.getByRole('dialog');
+  const zoom = dialog.getByRole('button', { name: '放大图片', exact: true });
+  const preview = zoom.locator('img');
+  await expect.poll(() => preview.evaluate(img => img.complete && img.naturalWidth > 0)).toBeTruthy();
+  await expect(preview).toHaveCSS('object-fit', 'contain');
+  await expect(dialog.getByRole('link', { name: '打开原图' })).toHaveAttribute('href', new URL(imagePath, page.url()).href);
+
+  const expectFit = async () => {
+    const fits = await dialog.evaluate(element => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight
+        && element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight;
+    });
+    expect(fits).toBe(true);
+  };
+  await expectFit();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectFit();
+
+  await zoom.click();
+  const displayedScale = () => preview.evaluate(img => {
+    const fit = Math.min(img.offsetWidth / img.naturalWidth, img.offsetHeight / img.naturalHeight);
+    return new DOMMatrixReadOnly(getComputedStyle(img).transform).a * fit;
+  });
+  await expect.poll(displayedScale).toBeCloseTo(1, 2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(displayedScale).toBeCloseTo(1, 2);
+
+  await zoom.click();
+  await expectFit();
+  await dialog.getByRole('button', { name: '关闭' }).click();
+  await expect(dialog).toBeHidden();
 });
 test('手机与平板不产生整页横向溢出', async ({ page }) => {
   for (const width of [320, 390, 768]) {
