@@ -26,6 +26,6 @@
     "hexo-theme-landscape": "^1.0.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.60.0"
+    "@playwright/test": "1.65.2"
   }
 }
