@@ -96,7 +96,8 @@ test('图片可放大、拖动和还原，关闭后返回阅读位置', async ({
 test('大图适应窗口并可放大到原图尺寸', async ({ page }) => {
   const imagePath = '/images/nzf/chat07.png';
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/2026/12/02/钮志峰作弊事件/');
+  await page.goto('/');
+  await page.getByRole('heading', { name: /作弊事件/ }).getByRole('link').click();
   await page.locator('.image-open').filter({ has: page.locator(`img[src="${imagePath}"]`) }).click();
   const dialog = page.getByRole('dialog');
   const zoom = dialog.getByRole('button', { name: '放大图片', exact: true });
