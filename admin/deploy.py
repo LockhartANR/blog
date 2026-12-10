@@ -129,15 +129,16 @@ def deploy(commit, storage, deploy_script, token_file, preflight_only=False):
             # The editor has its own PM2 instance. Ops checks the production API in the default instance.
             environment = {key: value for key, value in os.environ.items()
                            if key != 'PM2_HOME' and not key.startswith('BLOG_ADMIN_')}
+            # Keep downloaded artifacts private, but let nginx read the public output created by ops.
+            options = dict(cwd=deploy_script.parent, check=True, stdout=subprocess.DEVNULL,
+                           pass_fds=(lock.fileno(),), env=environment, umask=0o022)
             progress('preflight')
             # Hold the lock until the ops child exits, even if the supervisor is restarted.
-            subprocess.run(command, cwd=deploy_script.parent, check=True, stdout=subprocess.DEVNULL,
-                           pass_fds=(lock.fileno(),), env=environment)
+            subprocess.run(command, **options)
             if not preflight_only:
                 verify_current(commit, token)
                 progress('deploying')
-                subprocess.run([*command, '--apply'], cwd=deploy_script.parent, check=True,
-                               stdout=subprocess.DEVNULL, pass_fds=(lock.fileno(),), env=environment)
+                subprocess.run([*command, '--apply'], **options)
 
 
 def main():
