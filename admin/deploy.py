@@ -126,15 +126,18 @@ def deploy(commit, storage, deploy_script, token_file, preflight_only=False):
             unpack(archive, directory)
             command = ['python3', str(deploy_script), '--project', 'blog', '--commit', commit,
                        '--artifact', str(directory / 'release.zip'), '--source-bundle', str(directory / 'source.bundle')]
+            # The editor has its own PM2 instance. Ops checks the production API in the default instance.
+            environment = {key: value for key, value in os.environ.items()
+                           if key != 'PM2_HOME' and not key.startswith('BLOG_ADMIN_')}
             progress('preflight')
             # Hold the lock until the ops child exits, even if the supervisor is restarted.
             subprocess.run(command, cwd=deploy_script.parent, check=True, stdout=subprocess.DEVNULL,
-                           pass_fds=(lock.fileno(),))
+                           pass_fds=(lock.fileno(),), env=environment)
             if not preflight_only:
                 verify_current(commit, token)
                 progress('deploying')
                 subprocess.run([*command, '--apply'], cwd=deploy_script.parent, check=True,
-                               stdout=subprocess.DEVNULL, pass_fds=(lock.fileno(),))
+                               stdout=subprocess.DEVNULL, pass_fds=(lock.fileno(),), env=environment)
 
 
 def main():
