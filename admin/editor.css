@@ -21,6 +21,8 @@ nav { display: grid; align-content: start; gap: 10px; }
 textarea, iframe { width: 100%; height: max(340px, calc(100dvh - 220px)); border: 1px solid #c9d6cd; border-radius: 8px; background: #fff; color: #23322d; }
 textarea { resize: vertical; padding: 14px; font: 14px/1.7 ui-monospace, Consolas, monospace; }
 #status { min-height: 1.5em; margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deployment { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+[hidden] { display: none !important; }
 @media (max-width: 760px) {
   main, .panes { grid-template-columns: minmax(0, 1fr); }
   main, .toolbar { padding-inline: 12px; }

@@ -12,7 +12,8 @@
     <h1>博客后台</h1>
     <div class="actions">
       <button type="button" id="save">保存草稿</button>
-      <button type="button" class="primary" id="publish">发布到 GitHub</button>
+      <button type="button" id="publish">发布到 GitHub</button>
+      <button type="button" class="primary" id="publish-deploy" hidden>推送并部署</button>
     </div>
   </header>
   <main>
@@ -40,6 +41,11 @@
         </div>
       </div>
       <p id="status" role="status"></p>
+      <div class="deployment" id="deployment" hidden>
+        <span id="deployment-status" role="status"></span>
+        <button type="button" id="deploy-main">部署最新提交</button>
+        <button type="button" id="retry-deploy" hidden>重试部署</button>
+      </div>
     </section>
   </main>
 </body>

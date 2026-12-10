@@ -47,4 +47,6 @@ python ops/verify.py
 
 浏览器访问后台地址后以 `admin` 和原密码登录。为后台服务账号单独配置博客仓库的 Git 写入权限，并使用 GitHub noreply 提交地址。登录配置和 Git 凭据保存在服务器服务配置中。后台推送源文件到 GitHub，公开博客仍由现有 CI 打包和运维流程部署。
 
+要在后台开启「推送并部署」，在服务器服务环境中设置 `BLOG_ADMIN_DEPLOY_SCRIPT` 为私有运维仓库 `deploy.py` 的绝对路径，并设置 `BLOG_ADMIN_ARTIFACT_TOKEN_FILE` 为服务器私有凭据文件的绝对路径。文件内容使用仅授权 `LockhartANR/blog` 且 `Actions` 为只读的 GitHub 凭据。后台等待对应的 `Verify` 运行成功，下载并校验该提交的发布包，再交给运维工具预检和正式部署。推送后部署失败可以重试，无需重新编辑文章。
+
 MIT License。

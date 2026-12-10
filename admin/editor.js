@@ -9,6 +9,8 @@ if (location.hash) {
 
 let article;
 let busy = false;
+let deployment = {};
+let deploymentTimer;
 
 function status(message) {
   byId('status').textContent = message;
@@ -18,6 +20,10 @@ function controls() {
   byId('new').disabled = busy;
   for (const button of byId('posts').querySelectorAll('button')) button.disabled = busy;
   for (const id of ['save', 'publish', 'upload', 'refresh', 'markdown']) byId(id).disabled = busy || !article;
+  byId('publish').disabled ||= Boolean(deployment.running);
+  for (const id of ['publish-deploy', 'deploy-main', 'retry-deploy']) {
+    byId(id).disabled = busy || deployment.running || (id === 'publish-deploy' && !article);
+  }
 }
 
 async function action(operation) {
@@ -119,17 +125,49 @@ byId('save').onclick = () => action(async () => {
   status('已保存到本机私有草稿。');
 });
 byId('refresh').onclick = () => action(refresh);
-byId('publish').onclick = () => {
-  if (!confirm('将这篇文章及引用的附件公开推送到 GitHub main？')) return;
+async function refreshDeployment() {
+  clearTimeout(deploymentTimer);
+  deployment = await api('deployment');
+  byId('deployment').hidden = !deployment.enabled;
+  byId('publish-deploy').hidden = !deployment.enabled;
+  byId('publish').textContent = deployment.enabled ? '仅推送到 GitHub' : '发布到 GitHub';
+  const current = deployment.deployment;
+  const stages = { waiting: '等待 GitHub CI', downloading: '下载并校验发布包', preflight: '检查部署条件',
+    deploying: '正在切换线上版本', deployed: '已上线', failed: '部署未完成' };
+  byId('deployment-status').textContent = current
+    ? `${stages[current.stage]} · ${current.commit.slice(0, 7)}${current.message ? ' · ' + current.message : ''}` : '';
+  byId('retry-deploy').hidden = current?.stage !== 'failed';
+  controls();
+  if (deployment.running) deploymentTimer = setTimeout(() => {
+    refreshDeployment().catch(error => status(error.message));
+  }, 4000);
+}
+
+function publishArticle(deploy) {
+  const message = deploy ? '公开推送文章，并在 CI 通过后部署这一版？' : '将文章和引用的附件公开推送到 GitHub main？';
+  if (!confirm(message)) return;
   action(async () => {
     status('正在提交并推送到 GitHub…');
     await save();
-    const result = await api('publish', { name: article.name });
+    const result = await api('publish', { name: article.name, deploy });
     await open(article.name);
     status(result.unchanged ? `GitHub 已有这版内容（${result.commit.slice(0, 7)}）。`
-      : `已推送 ${result.commit.slice(0, 7)}。由 GitHub Actions 验证和打包，生产部署单独执行。`);
+      : `已推送 ${result.commit.slice(0, 7)}。`);
+    if (deploy) await refreshDeployment();
   });
-};
+}
+
+byId('publish').onclick = () => publishArticle(false);
+byId('publish-deploy').onclick = () => publishArticle(true);
+for (const [id, retry] of [['deploy-main', false], ['retry-deploy', true]]) {
+  byId(id).onclick = () => {
+    if (!confirm(retry ? '重试部署上一提交？' : '将 GitHub main 的最新提交部署到线上？')) return;
+    action(async () => {
+      await api('deploy', { retry });
+      await refreshDeployment();
+    });
+  };
+}
 byId('upload').onclick = () => byId('file').click();
 byId('file').onchange = event => {
   const [file] = event.target.files;
@@ -157,4 +195,4 @@ byId('file').onchange = event => {
 window.addEventListener('beforeunload', event => {
   if (article && editor.value !== article.savedText) event.preventDefault();
 });
-action(list);
+action(() => Promise.all([list(), refreshDeployment()]));

@@ -1,8 +1,10 @@
 const { createServer } = require('node:http');
 const { randomUUID, randomBytes, createHash, timingSafeEqual } = require('node:crypto');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { existsSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { createInterface } = require('node:readline');
 const { promisify } = require('node:util');
 const Hexo = require('hexo');
 
@@ -10,6 +12,10 @@ const root = path.resolve(__dirname, '..');
 const storage = process.env.BLOG_ADMIN_STORAGE ? path.resolve(process.env.BLOG_ADMIN_STORAGE) : path.join(root, '.blog-admin');
 const posts = 'source/_posts';
 const remote = 'origin/main';
+const deployScript = process.env.BLOG_ADMIN_DEPLOY_SCRIPT;
+const artifactTokenFile = process.env.BLOG_ADMIN_ARTIFACT_TOKEN_FILE;
+const deploymentFile = path.join(storage, 'deployment.json');
+const deploymentEnabled = () => Boolean(deployScript && artifactTokenFile && existsSync(artifactTokenFile));
 const run = promisify(execFile);
 const token = randomBytes(32).toString('hex');
 const hexo = new Hexo(root, { silent: true });
@@ -141,7 +147,44 @@ async function jsonBody(request) {
 }
 
 let writing = false;
+let deployment;
+let deploymentRunning = false;
+
+function setDeployment(state) {
+  writeFileSync(deploymentFile + '.tmp', JSON.stringify(state), { mode: 0o600 });
+  renameSync(deploymentFile + '.tmp', deploymentFile);
+  deployment = state;
+}
+
+function startDeployment(commit) {
+  check(deploymentEnabled(), '服务器尚未配置自动部署。');
+  check(!deploymentRunning, '已有部署正在进行。');
+  check(/^[a-f0-9]{40}$/.test(commit), '部署提交号无效。');
+  setDeployment({ commit, stage: 'waiting' });
+  deploymentRunning = true;
+  const child = spawn('python3', [path.join(__dirname, 'deploy.py'), commit, storage, deployScript, artifactTokenFile], {
+    cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const output = createInterface({ input: child.stdout });
+  output.on('line', stage => {
+    if (['waiting', 'downloading', 'preflight', 'deploying'].includes(stage)) setDeployment({ commit, stage });
+  });
+  let errorText = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', chunk => { errorText = (errorText + chunk).slice(-4000); });
+  child.once('error', error => { errorText = error.message; });
+  child.once('close', code => {
+    deploymentRunning = false;
+    if (code !== 0) console.error('Blog deployment failed:', errorText);
+    setDeployment(code === 0 ? { commit, stage: 'deployed' }
+      : { commit, stage: 'failed', message: errorText.trim().split('\n').at(-1) || '部署进程中断。' });
+  });
+}
+
 async function api(request, url) {
+  if (request.method === 'GET' && url.pathname === '/api/deployment') {
+    return { enabled: deploymentEnabled(), running: deploymentRunning, deployment };
+  }
   if (request.method === 'GET' && url.pathname === '/api/posts') {
     const names = await entries();
     const drafts = (await fs.readdir(storage)).filter(name => name.endsWith('.md.json')).map(name => name.slice(0, -5));
@@ -153,6 +196,19 @@ async function api(request, url) {
   }
   check(request.method === 'POST', '请求方式无效。');
   const body = await jsonBody(request);
+  if (url.pathname === '/api/deploy') {
+    check(deploymentEnabled() && !deploymentRunning && !writing, '自动部署不可用或已有发布正在进行。');
+    writing = true;
+    try {
+      await git(['fetch', 'origin', 'main']);
+      const commit = (await git(['rev-parse', remote])).trim();
+      if (body.retry) check(deployment?.commit === commit, 'GitHub main 已有更新。请选择部署最新提交。');
+      startDeployment(commit);
+      return deployment;
+    } finally {
+      writing = false;
+    }
+  }
   const name = filename(body.name);
   if (url.pathname === '/api/preview') {
     const markdown = validatePost(body.markdown);
@@ -166,7 +222,13 @@ async function api(request, url) {
   check(!writing, '另一项保存或发布正在进行，请稍后重试。');
   writing = true;
   try {
-    if (url.pathname === '/api/publish') return await publish(name);
+    if (url.pathname === '/api/publish') {
+      check(!deploymentRunning, '请等待当前部署结束，再推送下一篇。');
+      if (body.deploy) check(deploymentEnabled(), '服务器尚未配置自动部署。');
+      const result = await publish(name);
+      if (body.deploy) startDeployment(result.commit);
+      return result;
+    }
     check(['/api/draft', '/api/upload'].includes(url.pathname), '接口不存在。');
     const draft = await readDraft(name) ?? { base: body.base, assets: [] };
     check(body.base === draft.base && (body.base === null || /^[a-f0-9]{40}$/.test(body.base)), '文章版本无效，请重新打开。');
@@ -203,6 +265,14 @@ async function main() {
   const digest = hosted ? Buffer.from(passwordHash, 'hex') : null;
 
   await fs.mkdir(storage, { recursive: true });
+  try {
+    deployment = JSON.parse(readFileSync(deploymentFile, 'utf8'));
+    if (!['deployed', 'failed'].includes(deployment.stage)) {
+      setDeployment({ commit: deployment.commit, stage: 'failed', message: '后台服务已重启，请检查线上版本后重试部署。' });
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   await hexo.init();
   const server = createServer(async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
