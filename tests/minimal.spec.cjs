@@ -1,10 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const article = '/2026/11/16/sub40/';
-const articleRow = page => page.locator('.post-row').filter({ has: page.locator(`h2 a[href="${article}"]`) });
+const articleRow = page => page.locator('.post-row').filter({ has: page.locator(`.post-title a[href="${article}"]`) });
 test('首页只展示原文摘要和文字列表', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle('Lockhart');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('文章');
+  await expect(page.getByRole('heading', { name: '2026', level: 2, exact: true })).toBeVisible();
+  await expect(articleRow(page).locator('time')).toHaveText('11 / 16');
   await expect(articleRow(page).locator('.post-summary p')).toHaveText('2026年11月9日，下午5:14，在元扫雷达成原教旨sub40，成绩37.701s。');
   await expect(page.locator('.site-main img')).toHaveCount(0);
   await articleRow(page).getByRole('link', { name: '阅读全文' }).click();

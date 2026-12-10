@@ -1,5 +1,13 @@
 <div class="post-list">
-<% page.posts.each(function(post) { %>
+<% const showYears = !page.year;
+   const titleTag = showYears ? 'h3' : 'h2';
+   let previousYear;
+   page.posts.each(function(post) {
+     const year = date(post.date, 'YYYY');
+     if (showYears && year !== previousYear) { %>
+  <h2 class="post-year"><%= year %></h2>
+<%     previousYear = year;
+     } %>
   <article class="post-row">
     <time class="post-date" datetime="<%= date_xml(post.date) %>"><%= date(post.date, 'MM / DD') %></time>
     <div class="post-summary">
@@ -13,7 +21,7 @@
           <% }) %>
         </div>
       <% } %>
-      <h2><a href="<%- url_for(post.path) %>"><%= post.title %><span aria-hidden="true">↗</span></a></h2>
+      <<%- titleTag %> class="post-title"><a href="<%- url_for(post.path) %>"><%= post.title %><span aria-hidden="true">↗</span></a></<%- titleTag %>>
       <p><%= minimal_summary(post) %></p>
       <a class="read-link" href="<%- url_for(post.path) %>">阅读全文 <span aria-hidden="true">→</span></a>
     </div>
