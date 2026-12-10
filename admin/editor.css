@@ -1,0 +1,27 @@
+:root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; color: #23322d; background: #f2f5f2; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.toolbar, .filebar, .actions { display: flex; align-items: center; gap: 10px; }
+.toolbar, .filebar { justify-content: space-between; flex-wrap: wrap; }
+.toolbar { padding: 16px 24px; background: #fff; border-bottom: 1px solid #dce4de; }
+h1 { margin: 0; font-size: 20px; }
+button { min-height: 40px; padding: 7px 12px; border: 1px solid #c9d6cd; border-radius: 7px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+button:hover:not(:disabled), nav [aria-current] { background: #e5efe9; }
+button:disabled { opacity: .45; cursor: default; }
+.primary { background: #21654e; color: #fff; border-color: #21654e; }
+.primary:hover:not(:disabled) { background: #174a39; }
+main { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 18px; padding: 18px 24px; }
+nav { display: grid; align-content: start; gap: 10px; }
+#posts { display: grid; gap: 6px; }
+#posts button { text-align: start; overflow-wrap: anywhere; }
+.workspace { min-width: 0; }
+.filebar { min-height: 44px; margin-bottom: 10px; overflow-wrap: anywhere; }
+.panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pane { display: grid; gap: 6px; color: #53675d; }
+textarea, iframe { width: 100%; height: max(340px, calc(100dvh - 220px)); border: 1px solid #c9d6cd; border-radius: 8px; background: #fff; color: #23322d; }
+textarea { resize: vertical; padding: 14px; font: 14px/1.7 ui-monospace, Consolas, monospace; }
+#status { min-height: 1.5em; margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  main, .panes { grid-template-columns: minmax(0, 1fr); }
+  main, .toolbar { padding-inline: 12px; }
+}

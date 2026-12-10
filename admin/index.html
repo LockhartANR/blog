@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>博客后台</title>
+  <link rel="stylesheet" href="/editor.css">
+  <script src="/editor.js" defer></script>
+</head>
+<body>
+  <header class="toolbar">
+    <h1>博客后台</h1>
+    <div class="actions">
+      <button type="button" id="save">保存草稿</button>
+      <button type="button" class="primary" id="publish">发布到 GitHub</button>
+    </div>
+  </header>
+  <main>
+    <nav aria-label="文章">
+      <button type="button" id="new">＋ 新文章</button>
+      <div id="posts"></div>
+    </nav>
+    <section class="workspace" aria-label="文章工作区">
+      <div class="filebar">
+        <span id="filename">选择文章或新建草稿</span>
+        <div class="actions">
+          <input type="file" id="file" hidden accept=".png,.jpg,.jpeg,.webp,.gif,.zip,.pdf,.avf,.evf,.mvf,.mp4">
+          <button type="button" id="upload">插入附件</button>
+          <button type="button" id="refresh">刷新预览</button>
+        </div>
+      </div>
+      <div class="panes">
+        <div class="pane">
+          <label for="markdown">Markdown</label>
+          <textarea id="markdown" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+        <div class="pane">
+          <span>预览</span>
+          <iframe id="preview" title="文章正文预览" sandbox></iframe>
+        </div>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

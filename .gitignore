@@ -30,4 +30,5 @@ release.zip
 source.bundle
 .privacy-audit/
 .public-migration/
+.blog-admin/
 __pycache__/
